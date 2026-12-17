@@ -10,7 +10,25 @@
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "test:synthetic-instruments": "tsx src/lib/synthetic/__tests__/instruments.test.ts",
+    "test:synthetic-db-foundation": "tsx src/lib/synthetic/__tests__/db-foundation-integration.test.ts",
+    "test:synthetic-timeframe": "tsx src/lib/synthetic/chart/__tests__/timeframe.test.ts",
+    "test:synthetic-vision-schema": "tsx src/lib/synthetic/chart/__tests__/vision-schema.test.ts",
+    "test:synthetic-validation": "tsx src/lib/synthetic/chart/__tests__/validation.test.ts",
+    "test:synthetic-parser": "tsx src/lib/synthetic/chart/__tests__/parser.test.ts",
+    "test:synthetic-providers": "NODE_OPTIONS=\"--require ./src/lib/synthetic/__tests__/stub-server-only.cjs\" tsx src/lib/synthetic/chart/__tests__/providers.test.ts",
+    "test:synthetic-chart-context": "NODE_OPTIONS=\"--require ./src/lib/synthetic/__tests__/stub-server-only.cjs\" tsx src/lib/synthetic/chart/__tests__/chart-context.test.ts",
+    "test:synthetic-isolation": "tsx src/lib/synthetic/chart/__tests__/isolation.test.ts",
+    "test:synthetic-market-structure": "tsx src/lib/synthetic/analysis/__tests__/market-structure.test.ts",
+    "test:synthetic-support-resistance": "tsx src/lib/synthetic/analysis/__tests__/support-resistance.test.ts",
+    "test:synthetic-price-action": "tsx src/lib/synthetic/analysis/__tests__/price-action.test.ts",
+    "test:synthetic-breakout": "tsx src/lib/synthetic/analysis/__tests__/breakout.test.ts",
+    "test:synthetic-volatility": "tsx src/lib/synthetic/analysis/__tests__/volatility.test.ts",
+    "test:synthetic-spike-analysis": "tsx src/lib/synthetic/analysis/__tests__/spike-analysis.test.ts",
+    "test:synthetic-apa-engine": "tsx src/lib/synthetic/analysis/__tests__/engine.test.ts",
+    "test:synthetic-analysis-isolation": "tsx src/lib/synthetic/analysis/__tests__/isolation.test.ts",
+    "test:synthetic": "npm run test:synthetic-instruments && npm run test:synthetic-timeframe && npm run test:synthetic-vision-schema && npm run test:synthetic-validation && npm run test:synthetic-parser && npm run test:synthetic-providers && npm run test:synthetic-chart-context && npm run test:synthetic-isolation && npm run test:synthetic-market-structure && npm run test:synthetic-support-resistance && npm run test:synthetic-price-action && npm run test:synthetic-breakout && npm run test:synthetic-volatility && npm run test:synthetic-spike-analysis && npm run test:synthetic-apa-engine && npm run test:synthetic-analysis-isolation"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.68.0",
@@ -53,6 +71,7 @@
     "postcss": "^8.5.1",
     "prisma": "^6.2.1",
     "tailwindcss": "^3.4.17",
+    "tsx": "^4.23.13",
     "typescript": "^5.7.3"
   }
 }

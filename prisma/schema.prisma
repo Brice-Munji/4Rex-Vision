@@ -139,16 +139,18 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  accounts            Account[]
-  sessions            Session[]
-  verificationTokens  VerificationToken[]
-  passwordResetTokens PasswordResetToken[]
-  transactions        Transaction[]
-  analysisEvents      AnalysisUsage[]
-  notifications       Notification[]
-  journalEntries      JournalEntry[]
-  adminActionsMade    AdminAction[]        @relation("AdminActor")
-  adminActionsTarget  AdminAction[]        @relation("AdminTarget")
+  accounts                 Account[]
+  sessions                 Session[]
+  verificationTokens       VerificationToken[]
+  passwordResetTokens      PasswordResetToken[]
+  transactions             Transaction[]
+  analysisEvents           AnalysisUsage[]
+  notifications            Notification[]
+  journalEntries           JournalEntry[]
+  syntheticAnalysisEvents  SyntheticAnalysisUsage[]
+  syntheticSetupLifecycles SyntheticSetupLifecycle[]
+  adminActionsMade         AdminAction[]             @relation("AdminActor")
+  adminActionsTarget       AdminAction[]             @relation("AdminTarget")
 
   // Admin dashboard filters/sorts users by these fields.
   @@index([plan])
@@ -398,4 +400,161 @@ model PairSentiment {
   neutral   Int      @default(0) // count of Neutral analyses in the window
   samples   Int      @default(0) // total directional analyses in the window
   updatedAt DateTime @updatedAt
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// ── Synthetic Indices (Deriv) — Sprint 1: registry/schema foundation ──
+//
+// Parallel to the Forex models above (AnalysisUsage) but kept as entirely
+// SEPARATE tables with no shared symbol/pair namespace — see
+// src/lib/synthetic/instruments.ts's module header. This is deliberate,
+// not duplication-for-its-own-sake: Forex's pair-wide market-price monitor
+// matches on a bare `pair` string with no asset-class discriminator, which
+// is the exact mechanism behind an earlier cross-contamination incident on
+// the Forex side. Giving Synthetic its own tables and its own worklist
+// makes that class of bug impossible here by construction, not discipline.
+//
+// Recovery note: the originally authored version of this block (on
+// agent/vivid-flame-p7ih) also referenced a parallel Forex
+// `TradeSetupLifecycle` / `SetupLifecycleObservation` pair of models in its
+// doc comments and had a `SyntheticSetupLifecycle` that was explicitly
+// "field-for-field parallel" to `TradeSetupLifecycle`. Those Forex models
+// do not exist on this branch (they ship in unmerged commits on the source
+// branch that are out of scope for this recovery), so those two models'
+// doc comments below have been trimmed of the comparison rather than left
+// referencing a model that isn't here. No field, relation, or table was
+// changed — `SyntheticSetupLifecycle` has never had a foreign key to
+// `TradeSetupLifecycle`; the two were always independent tables.
+//
+// Field-type convention: every domain field below with a closed value set
+// (category/state/source) is a plain `String`, matching this schema's
+// existing, zero-exception convention (see AnalysisUsage.direction)
+// rather than a real Prisma enum, for consistency with the established
+// convention. TypeScript-level safety for these values is already
+// provided by the `SyntheticCategory` union type in
+// src/lib/synthetic/instruments.ts.
+// ═══════════════════════════════════════════════════════════════════════
+
+/// One row per completed synthetic-indices chart analysis. Mirrors
+/// AnalysisUsage exactly in shape and intent (additive telemetry, never
+/// gates analysis) but kept as a SEPARATE table specifically so Super-
+/// Admin's existing "Top Currency Pairs" aggregate (and any other
+/// Forex-pair-shaped reporting) never silently receives synthetic-
+/// instrument rows.
+model SyntheticAnalysisUsage {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  instrument String? // registry symbol, e.g. "VOLATILITY_75" — null when not confidently extracted
+  category   String? // "VOLATILITY" | "BOOM_CRASH" | "STEP" | "JUMP" | "RANGE_BREAK"
+  timeframe  String?
+  confidence Int? // 0–100
+  provider   String? // vision provider used, e.g. "gemini"
+
+  // Diagnostic instrumentation — same intent as AnalysisUsage's.
+  requestId String?
+  imageHash String? @db.VarChar(64)
+
+  // History record (powers a future Synthetic Analysis History view).
+  direction String? // "Bullish" | "Bearish" | "Neutral"
+  headline  String?
+  summary   String? @db.Text
+  imageUrl  String? @db.Text
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([instrument])
+  @@index([userId, createdAt])
+  @@index([imageHash])
+}
+
+/// Trade Setup Lifecycle for synthetic-indices setups. Same ownership-
+/// scoped-uniqueness pattern and immutable-original-levels guarantee as
+/// this project's other lifecycle-tracking tables. Kept as a SEPARATE
+/// table/worklist specifically so a future synthetic market-price monitor
+/// can never share a symbol namespace with the Forex one — see this
+/// section's header comment.
+model SyntheticSetupLifecycle {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Loose correlator, scoped to (userId, setupId) below, never setupId
+  /// alone.
+  setupId String
+
+  instrument String // registry symbol, e.g. "VOLATILITY_75" — NEVER a Forex pair string
+  category   String // "VOLATILITY" | "BOOM_CRASH" | "STEP" | "JUMP" | "RANGE_BREAK"
+  timeframe  String?
+  bias       String // "Bullish" | "Bearish" — ORIGINAL, never changed
+
+  // ── Original trading levels — immutable after creation ───────────────────
+  entryZone        String
+  invalidationZone String
+  target1          String
+  target2          String
+  entryMid         Float
+  invalidationMid  Float
+  target1Mid       Float
+  target2Mid       Float
+  riskReward       String
+
+  generatedAt       DateTime // when buildSyntheticTradeSetup() produced this setup
+  priceAtGeneration Float? // currentPrice at generation, only when reliably available
+
+  // ── Lifecycle state — the only fields monitoring ever updates ─────────────
+  state          String    @default("ACTIVE")
+  lastPrice      Float?
+  lastCheckedAt  DateTime?
+  entryFreshness String?
+
+  observations SyntheticLifecycleObservation[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, setupId])
+  @@index([userId])
+  @@index([userId, instrument])
+  @@index([state])
+}
+
+/// Append-only, deduped observation log, scoped to the synthetic lifecycle
+/// table above only.
+model SyntheticLifecycleObservation {
+  id      String                  @id @default(cuid())
+  setupId String
+  setup   SyntheticSetupLifecycle @relation(fields: [setupId], references: [id], onDelete: Cascade)
+
+  sourceAnalysisId String
+
+  price Float? // null when price wasn't reliably extracted this time (→ UNVERIFIED)
+  state String // the lifecycle state determined AT this observation
+
+  source String @default("chart_analysis") // "chart_analysis" | "market_data"
+
+  observedAt DateTime @default(now())
+
+  @@unique([setupId, sourceAnalysisId])
+  @@index([setupId, observedAt])
+}
+
+/// Static reference metadata for each registered synthetic instrument —
+/// mirrors (does not replace) the SYNTHETIC_INSTRUMENTS registry in
+/// src/lib/synthetic/instruments.ts, which remains the source of truth.
+/// This table exists purely so Super-Admin reporting and any future per-
+/// instrument analytics can join against a real table instead of a
+/// TypeScript constant; it is kept in sync by application code, never
+/// hand-edited. `verified` defaults to `false` and stays `false` for
+/// every Sprint 1 row — see the registry module's header comment for why
+/// direct Deriv platform/API verification was not possible this sprint.
+model SyntheticInstrumentMeta {
+  symbol      String   @id // matches the registry's own canonical key, e.g. "VOLATILITY_75"
+  displayName String
+  category    String // "VOLATILITY" | "BOOM_CRASH" | "STEP" | "JUMP" | "RANGE_BREAK"
+  verified    Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
 }
