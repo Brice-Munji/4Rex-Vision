@@ -3,6 +3,7 @@ import {
   SESSION_MAX_AGE_DEFAULT,
   SESSION_MAX_AGE_REMEMBER,
 } from "@/lib/constants";
+import { resolveRole } from "@/lib/admin/roles";
 
 /**
  * Edge-compatible auth config (no Prisma / Node APIs).
@@ -26,7 +27,15 @@ export const authConfig = {
         token.lastName = (user as any).lastName ?? null;
         token.avatar = (user as any).avatar ?? null;
         token.plan = (user as any).plan ?? "FREE";
-        token.role = (user as any).role ?? "USER";
+        // SINGLE SOURCE OF TRUTH: derive the session role through
+        // resolveRole() for every provider (credentials AND Google), not by
+        // trusting whatever `role` a provider/adapter happened to attach to
+        // `user`. Without this, a Google sign-in would copy the raw DB
+        // `role` column straight into the session, bypassing the
+        // SUPER_ADMIN_EMAILS allowlist that resolveRole() enforces (see
+        // src/lib/admin/roles.ts) — only the Credentials provider's
+        // authorize() was doing that resolution before this fix.
+        token.role = resolveRole((user as any).role, user.email);
         token.emailVerified = (user as any).emailVerified ?? null;
         token.onboardingComplete = (user as any).onboardingComplete ?? false;
 
