@@ -459,8 +459,9 @@ async function analyzeChartImpl(
     };
   }
 
-  // STEPS 3-11 — real multimodal Vision (OpenAI → Gemini → Anthropic), with a
-  // transparent sample fallback when no provider is configured.
+  // STEPS 3-11 — real multimodal Vision (Gemini → Cloudflare → OpenAI →
+  // Mistral → NVIDIA → Anthropic), with a transparent sample fallback when
+  // no provider is configured.
   const mediaType = mediaTypeFor(metrics.format);
   const vision = await analyzeChartImage(input.base64, mediaType);
 
@@ -635,7 +636,7 @@ async function analyzeChartImpl(
   report.reliability = buildReliability(validation, report.trend.strength);
   report.notice = isVisionConfigured()
     ? "Rex's live vision model was unavailable for this upload, so this is a representative sample analysis — not a reading of your specific chart. Please try again."
-    : "Rex's live vision model isn't connected in this environment, so this is a representative sample analysis — not a reading of your specific chart. Set OPENAI_API_KEY (or GEMINI_API_KEY / ANTHROPIC_API_KEY) to enable live analysis of your uploads.";
+    : "Rex's live vision model isn't connected in this environment, so this is a representative sample analysis — not a reading of your specific chart. Set GEMINI_API_KEY or CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN (both free-tier) to enable live analysis of your uploads.";
   // Still lock the (sample) pair/timeframe so the validation banner renders.
   const fbNorm = normalizeInstrument(report.pair);
   report.analysisContext = {

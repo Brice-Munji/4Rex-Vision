@@ -151,7 +151,7 @@ async function analyzeSyntheticChartImpl(
     return {
       status: "no_provider",
       message:
-        "No vision provider is configured for Synthetic chart analysis in this environment. Set OPENAI_API_KEY, GEMINI_API_KEY, MISTRAL_API_KEY, NVIDIA_API_KEY or ANTHROPIC_API_KEY to enable it.",
+        "No vision provider is configured for Synthetic chart analysis in this environment. Set GEMINI_API_KEY or CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN (both free-tier) — or OPENAI_API_KEY, MISTRAL_API_KEY, NVIDIA_API_KEY, ANTHROPIC_API_KEY — to enable it.",
     };
   }
   if (intelligenceResult.status === "unavailable") {

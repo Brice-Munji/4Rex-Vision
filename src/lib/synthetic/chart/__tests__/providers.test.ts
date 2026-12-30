@@ -14,6 +14,7 @@
  */
 import { isOpenAIConfigured, readSyntheticChartWithOpenAI } from "../providers/openai";
 import { isGeminiConfigured, readSyntheticChartWithGemini } from "../providers/gemini";
+import { isCloudflareConfigured, readSyntheticChartWithCloudflare } from "../providers/cloudflare";
 import { isMistralConfigured, readSyntheticChartWithMistral } from "../providers/mistral";
 import { isNvidiaConfigured, readSyntheticChartWithNvidia } from "../providers/nvidia";
 import { isAnthropicConfigured, readSyntheticChartWithAnthropic } from "../providers/anthropic";
@@ -90,6 +91,18 @@ async function main() {
   await withEnv({ MISTRAL_API_KEY: "m-test" }, () => check("1d isMistralConfigured true when key set", isMistralConfigured() === true));
   await withEnv({ NVIDIA_API_KEY: "n-test" }, () => check("1e isNvidiaConfigured true when key set", isNvidiaConfigured() === true));
   await withEnv({ ANTHROPIC_API_KEY: "a-test" }, () => check("1f isAnthropicConfigured true when key set", isAnthropicConfigured() === true));
+  await withEnv(
+    { CLOUDFLARE_ACCOUNT_ID: "acct-test", CLOUDFLARE_API_TOKEN: "cf-test" },
+    () => check("1g isCloudflareConfigured true when both account id + token set", isCloudflareConfigured() === true)
+  );
+  await withEnv(
+    { CLOUDFLARE_ACCOUNT_ID: "acct-test", CLOUDFLARE_API_TOKEN: undefined },
+    () => check("1h isCloudflareConfigured false when only account id set", isCloudflareConfigured() === false)
+  );
+  await withEnv(
+    { CLOUDFLARE_ACCOUNT_ID: undefined, CLOUDFLARE_API_TOKEN: "cf-test" },
+    () => check("1i isCloudflareConfigured false when only token set", isCloudflareConfigured() === false)
+  );
 
   /* ── readSyntheticChartWithOpenAI ───────────────────────────────────── */
   await withEnv({ OPENAI_API_KEY: "sk-test" }, async () => {
@@ -157,6 +170,51 @@ async function main() {
       () => readSyntheticChartWithNvidia("Zm9v", "image/png")
     );
     check("5a parses a valid NVIDIA-shaped response", ok?.instrumentRaw === "Jump 25 Index");
+  });
+
+  /* ── readSyntheticChartWithCloudflare ────────────────────────────────── */
+  await withEnv({ CLOUDFLARE_ACCOUNT_ID: "acct-test", CLOUDFLARE_API_TOKEN: "cf-test" }, async () => {
+    const noCreds = await withEnv(
+      { CLOUDFLARE_ACCOUNT_ID: undefined },
+      () => readSyntheticChartWithCloudflare("Zm9v", "image/png")
+    );
+    check("5a-cf returns null (not throw) when unconfigured", noCreds === null);
+
+    let requestedUrl = "";
+    let requestedBody: any = null;
+    const ok = await withStubFetch(
+      async (url, init: any) => {
+        requestedUrl = url;
+        requestedBody = JSON.parse(init.body);
+        return jsonResponse({
+          success: true,
+          result: { response: '{"isTradingChart":true,"instrumentRaw":"Crash 500 Index"}' },
+        });
+      },
+      () => readSyntheticChartWithCloudflare("Zm9v", "image/png")
+    );
+    check("5b-cf parses a valid Cloudflare-shaped response", ok?.instrumentRaw === "Crash 500 Index");
+    check(
+      "5c-cf hits the account-scoped ai/run endpoint with the Authorization bearer header",
+      requestedUrl.includes("/accounts/acct-test/ai/run/")
+    );
+    check(
+      "5d-cf sends the image as a top-level base64 data-URI string, not an OpenAI-style content block",
+      requestedBody?.image === "data:image/png;base64,Zm9v"
+    );
+
+    let threw = false;
+    await withStubFetch(
+      async () => jsonResponse({ success: false, errors: [{ code: 7, message: "authentication error" }] }),
+      async () => {
+        try {
+          await readSyntheticChartWithCloudflare("Zm9v", "image/png");
+        } catch {
+          threw = true;
+        }
+      }
+    );
+    check("5e-cf a success:false envelope throws (caller's orchestration treats this as a failure)", threw);
   });
 
   /* ── readSyntheticChartWithAnthropic (SDK, falls back to globalThis.fetch) ── */

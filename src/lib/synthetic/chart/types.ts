@@ -203,7 +203,13 @@ export interface SyntheticExtractionConfidence {
   visionModelConfidence: number;
 }
 
-export type SyntheticVisionProviderName = "openai" | "gemini" | "mistral" | "nvidia" | "anthropic";
+export type SyntheticVisionProviderName =
+  | "gemini"
+  | "cloudflare"
+  | "openai"
+  | "mistral"
+  | "nvidia"
+  | "anthropic";
 
 /**
  * The full structured output contract for a successfully processed chart.

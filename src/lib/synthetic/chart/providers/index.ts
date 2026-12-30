@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "crypto";
 import { isOpenAIConfigured, readSyntheticChartWithOpenAI } from "./openai";
 import { isGeminiConfigured, readSyntheticChartWithGemini } from "./gemini";
+import { isCloudflareConfigured, readSyntheticChartWithCloudflare } from "./cloudflare";
 import { isMistralConfigured, readSyntheticChartWithMistral } from "./mistral";
 import { isNvidiaConfigured, readSyntheticChartWithNvidia } from "./nvidia";
 import { isAnthropicConfigured, readSyntheticChartWithAnthropic } from "./anthropic";
@@ -37,12 +38,16 @@ export interface SyntheticVisionProvider {
   read: (base64: string, mediaType: SyntheticMediaType) => Promise<SyntheticVisionRead | null>;
 }
 
-/** Same priority order as the Forex pipeline, for the same reasons
- *  (OpenAI/Gemini primaries, Mistral/NVIDIA OpenAI-compatible fallbacks,
- *  Anthropic tertiary). Only providers with a configured API key participate. */
+/** Same priority order as the Forex pipeline, for the same reasons: Gemini
+ *  is the primary and Cloudflare Workers AI is the secondary/fallback (both
+ *  have a free tier with no paid key required), OpenAI/Mistral/NVIDIA are
+ *  OpenAI-compatible fallbacks for installs with those (paid) keys already
+ *  configured, and Anthropic is the final fallback. Only providers with a
+ *  configured API key/credential participate. */
 const REAL_PROVIDERS: SyntheticVisionProvider[] = [
-  { name: "openai", configured: isOpenAIConfigured, read: readSyntheticChartWithOpenAI },
   { name: "gemini", configured: isGeminiConfigured, read: readSyntheticChartWithGemini },
+  { name: "cloudflare", configured: isCloudflareConfigured, read: readSyntheticChartWithCloudflare },
+  { name: "openai", configured: isOpenAIConfigured, read: readSyntheticChartWithOpenAI },
   { name: "mistral", configured: isMistralConfigured, read: readSyntheticChartWithMistral },
   { name: "nvidia", configured: isNvidiaConfigured, read: readSyntheticChartWithNvidia },
   { name: "anthropic", configured: isAnthropicConfigured, read: readSyntheticChartWithAnthropic },

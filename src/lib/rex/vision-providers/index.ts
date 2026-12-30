@@ -1,6 +1,7 @@
 import "server-only";
 import { readChartWithOpenAI, isOpenAIConfigured } from "./openai";
 import { readChartWithGemini, isGeminiConfigured } from "./gemini";
+import { readChartWithCloudflare, isCloudflareConfigured } from "./cloudflare";
 import { readChartWithMistral, isMistralConfigured } from "./mistral";
 import { readChartWithNvidia, isNvidiaConfigured } from "./nvidia";
 import { readChartWithAnthropic, isAnthropicConfigured } from "./anthropic";
@@ -11,7 +12,13 @@ export { normalizeVisionRead, parseVisionText } from "./schema";
 
 export type MediaType = "image/png" | "image/jpeg" | "image/webp";
 
-export type VisionProviderName = "openai" | "gemini" | "mistral" | "nvidia" | "anthropic";
+export type VisionProviderName =
+  | "gemini"
+  | "cloudflare"
+  | "openai"
+  | "mistral"
+  | "nvidia"
+  | "anthropic";
 
 export interface VisionProvider {
   name: VisionProviderName;
@@ -20,14 +27,21 @@ export interface VisionProvider {
 }
 
 /**
- * Providers in priority order. OpenAI → Gemini are the primaries; Mistral and
- * NVIDIA NIM are OpenAI-compatible fallbacks that kick in when the primaries
- * fail/aren't configured; Anthropic is the final fallback. Only providers with
- * a configured API key participate.
+ * Providers in priority order. Gemini is the primary and Cloudflare Workers
+ * AI is the secondary/fallback — both have a no-paid-API-key-required free
+ * tier (Gemini's free API tier; Cloudflare's free daily Neuron allocation),
+ * so a fresh deployment gets working chart recognition with zero billing
+ * setup. OpenAI, Mistral and NVIDIA NIM are additional OpenAI-compatible
+ * fallbacks for installs that already have those (paid) keys configured;
+ * Anthropic is the final fallback. Only providers with a configured
+ * API key/credential participate — nothing here changes behavior for an
+ * install that only has, say, OPENAI_API_KEY set, since Gemini/Cloudflare
+ * simply won't be in the `active` list.
  */
 const PROVIDERS: VisionProvider[] = [
-  { name: "openai", configured: isOpenAIConfigured, read: readChartWithOpenAI },
   { name: "gemini", configured: isGeminiConfigured, read: readChartWithGemini },
+  { name: "cloudflare", configured: isCloudflareConfigured, read: readChartWithCloudflare },
+  { name: "openai", configured: isOpenAIConfigured, read: readChartWithOpenAI },
   { name: "mistral", configured: isMistralConfigured, read: readChartWithMistral },
   { name: "nvidia", configured: isNvidiaConfigured, read: readChartWithNvidia },
   { name: "anthropic", configured: isAnthropicConfigured, read: readChartWithAnthropic },
