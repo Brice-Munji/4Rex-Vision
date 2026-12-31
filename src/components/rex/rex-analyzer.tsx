@@ -163,8 +163,22 @@ export function RexAnalyzer({ usage }: RexAnalyzerProps) {
     }
 
     if (!result) {
-      toast.error("Rex couldn't read that chart. Please try again.");
-      reset();
+      // analyzeChart() always resolves to a typed AnalyzeResult — it never
+      // legitimately resolves falsy (see its top-level try/catch). Reaching
+      // here therefore means the Server Action call itself failed at the
+      // transport layer, almost always because this tab's bundle references
+      // a Server Action ID from a build the server no longer has (e.g. after
+      // a redeploy/restart) — Next.js then answers with a normal page render
+      // instead of the expected Flight response, which resolves the action's
+      // promise to `undefined` rather than rejecting it. Per Next.js's own
+      // guidance for this failure mode ("Failed to find Server Action"), the
+      // reliable recovery is a full reload so the next attempt picks up the
+      // current build's action IDs — resetting local state alone would leave
+      // the user on the same stale bundle and fail identically every retry.
+      toast.error(
+        "This page is out of date and needs to reload before analyzing another chart."
+      );
+      window.setTimeout(() => window.location.reload(), 1200);
       return;
     }
 

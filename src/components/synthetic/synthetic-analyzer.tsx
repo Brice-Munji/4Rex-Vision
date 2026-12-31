@@ -195,6 +195,21 @@ export function SyntheticAnalyzer({ isPro }: SyntheticAnalyzerProps) {
         fileName: fileMeta.fileName,
         sizeBytes: fileMeta.sizeBytes,
       });
+      if (!res) {
+        // analyzeSyntheticChart() always resolves to a typed result — see its
+        // top-level try/catch. A falsy resolution here means the Server
+        // Action call failed at the transport layer (almost always a stale
+        // action ID from before a server restart/redeploy; Next.js answers
+        // with a normal page render instead of the expected Flight response,
+        // which resolves the call to `undefined` rather than rejecting it).
+        // A full reload picks up the current build's action IDs; resetting
+        // local state alone would leave the user on the same stale bundle.
+        toast.error(
+          "This page is out of date and needs to reload before analyzing another chart."
+        );
+        window.setTimeout(() => window.location.reload(), 1200);
+        return;
+      }
       setResult(res);
       setStage("result");
     } catch {
