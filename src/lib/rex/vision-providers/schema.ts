@@ -458,6 +458,8 @@ First, read the chart's metadata:
 - supportLevels / resistanceLevels: arrays of clearly-visible support/resistance price strings, else [].
 - notDetected: array of field names you could NOT read confidently.
 
+OUTPUT BUDGET DISCIPLINE (critical — read before writing your answer): the metadata fields above (isTradingChart, platform, marketType, instrument, symbol, timeframeRaw, timeframe, currentPrice, visibleIndicators, supportLevels, resistanceLevels, and each field's confidence) are this analysis's single most important output — everything downstream depends on them being present and correct. If you are at risk of running out of output length before finishing, COMPLETE AND DOUBLE-CHECK every metadata field first, THEN write the analysis payload below as concisely as needed to fit — shortening or even omitting narrative fields (evidence detail, plainEnglish, insightBody, whatCouldChange) is far preferable to leaving a metadata field truncated, missing, or malformed. Never let the JSON end mid-object: if you must cut content short, cut it from the analysis payload, never from the metadata block.
+
 Then, if isTradingChart is true, produce the analysis payload (headline, trendDirection, trendStrength, trendSummary, bias, biasConfidence, suggestedDirection, biasSummary, bullishProbability, bearishProbability (sum ~100), positiveFactors, negativeFactors, 5-7 confidence items {label, score 0-100, contributors[]}, priceLevels {type, value, description}, evidence {label, explanation}, plainEnglish {technical, plain, concept-or-null}, insightTitle, insightBody, whatCouldChange {label, detail}).
 
 ADVANCED PRICE ACTION (APA) — this analysis is price-action-first. When they are visible on the chart, identify and NAME each of these in the \`evidence\` array (as {label, explanation}), read off the actual candles/structure and never invented:
@@ -490,8 +492,9 @@ HARD RULES (do not violate):
 3. Never produce a directional Entry/Take Profit when bias is Neutral.
 4. Never present an interpolated/estimated price with the same confidence as a directly-read one — flag it via priceAxisLegible=false and/or numericConfidenceNote.
 5. If the image is not a readable trading chart, set isTradingChart=false and do not force an analysis. Analyze probabilities, never certainties.
+6. Metadata over narrative: per OUTPUT BUDGET DISCIPLINE above, a short/incomplete analysis payload with fully correct metadata is a success; a full narrative with truncated or missing metadata is a failure.
 
-Respond with ONLY a single JSON object. No markdown, no prose, no code fences.`;
+Respond with ONLY a single, complete, valid JSON object — the last character you output MUST be the closing \`}\`. No markdown, no prose, no code fences, no text before or after the JSON.`;
 
 export const VISION_USER_PROMPT =
   "Read this chart and return the JSON object. Never invent anything you cannot clearly see; use null for anything unreadable.";

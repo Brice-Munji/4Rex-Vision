@@ -59,6 +59,17 @@ export type AnalyzeInput = {
   base64: string; // raw base64 (no data: prefix)
   fileName: string;
   sizeBytes: number;
+  /**
+   * Optional user-confirmed instrument (e.g. "EURUSD", "EUR/USD"), sent only
+   * as a follow-up retry after a `pair_not_detected` response on this SAME
+   * image. Never used to invent a pair the model didn't see — it only
+   * substitutes the IDENTITY of an already-successful, already-structural
+   * vision read when that read's own pair extraction was the one thing that
+   * failed. Validated through the exact same `normalizeInstrument()` used
+   * for the model's own extracted text, so an unsupported/garbage value is
+   * rejected identically either way. See "manualInstrument" handling below.
+   */
+  manualInstrument?: string;
 };
 
 export type AnalyzeResult =
@@ -492,17 +503,48 @@ async function analyzeChartImpl(
   if (ai) {
     // ── PAIR EXTRACTION + STRICT VALIDATION ──────────────────────────────
     const normalized = normalizeInstrument(ai.symbol ?? ai.instrument);
-    const instrument = normalized?.instrument ?? null;
-    const symbol = normalized?.symbol ?? (ai.symbol ? normalizePairKey(ai.symbol) : null);
-    const supported = normalized?.supported ?? false;
-    const instrumentConfidence = clamp(ai.instrumentConfidence);
+    let instrument = normalized?.instrument ?? null;
+    let symbol = normalized?.symbol ?? (ai.symbol ? normalizePairKey(ai.symbol) : null);
+    let supported = normalized?.supported ?? false;
+    let instrumentConfidence = clamp(ai.instrumentConfidence);
 
-    const extraction = assessPairExtraction({
+    let extraction = assessPairExtraction({
       instrument,
       symbol,
       supported,
       instrumentConfidence,
     });
+
+    // ── MANUAL CONFIRMATION (never a silent guess) ─────────────────────────
+    // The model itself never invents a pair — but a human looking at their own
+    // chart can legitimately know what it is even when the AI couldn't read it
+    // confidently (a cropped header, a custom theme, etc). This ONLY fires as
+    // an explicit follow-up retry on the SAME upload after the user already
+    // saw "pair not detected" and chose to type it in — never a default, and
+    // never applied unless the model's own attempt genuinely failed. The
+    // user-provided text is validated through the identical
+    // normalizeInstrument() gate as the model's own text, so a garbage or
+    // unsupported value is rejected the same way either would be.
+    if (
+      (extraction.reason === "no-instrument" || extraction.reason === "low-confidence") &&
+      input.manualInstrument
+    ) {
+      const manual = normalizeInstrument(input.manualInstrument);
+      if (manual?.supported) {
+        instrument = manual.instrument;
+        symbol = manual.symbol;
+        supported = true;
+        instrumentConfidence = 100; // user-confirmed, not a model guess
+        extraction = { confident: true };
+      } else {
+        return {
+          status: "pair_not_detected",
+          title: PAIR_NOT_DETECTED_TITLE,
+          message: `"${input.manualInstrument.trim().slice(0, 40)}" isn't a pair Rex can analyze yet (Forex pairs and Gold only). Double-check the symbol and try again.`,
+        };
+      }
+    }
+
     // Never guess / substitute / default: stop when the pair itself couldn't be
     // read confidently. A recognized-but-unsupported market (e.g. an index) is a
     // separate case and still flows through to existing metadata handling.

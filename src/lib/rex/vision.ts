@@ -139,6 +139,26 @@ export function classifyChart(metrics: ImageMetrics): ChartClassification {
     );
   }
 
+  // Monochrome candlestick bodies (e.g. MetaTrader's default black/white
+  // theme, or any custom theme that isn't red/green): candle bodies are
+  // achromatic, so greenRatio/redRatio both stay at 0 and a genuinely valid
+  // chart was previously scored as "no candles" no matter how strong every
+  // other signal was. Measure the foreground-tone ratio relative to the
+  // detected background instead (dark bg -> look for light/hollow bodies;
+  // light bg -> look for dark/filled bodies). Calibrated against a real MT5
+  // EUR/USD Daily screenshot (darkRatio ~0.063 on a light background), with
+  // headroom below that for margin; gridScore is also required so a
+  // text-heavy, non-chart screenshot with incidental dark pixels (but no
+  // gridlines) doesn't trip this on its own.
+  const monoForeground = metrics.darkBackground ? metrics.lightRatio : metrics.darkRatio;
+  const monoCandleSignal =
+    monoForeground > 0.15 ? 0.18 : monoForeground > 0.01 ? Math.min(1, monoForeground / 0.05) : 0;
+  const hasMonoCandles = monoCandleSignal > 0.12 && metrics.gridScore > 0.05;
+  if (hasMonoCandles && candle <= 0.004) {
+    reasons.push("Monochrome candlestick bodies detected");
+  }
+  const effectiveCandleSignal = Math.max(candleSignal, hasMonoCandles ? monoCandleSignal : 0);
+
   const structureSignal = Math.min(1, metrics.neutralRatio / 0.45); // chart bg + grid
   if (metrics.neutralRatio > 0.35) reasons.push("Chart-style background and gridlines present");
 
@@ -153,7 +173,7 @@ export function classifyChart(metrics: ImageMetrics): ChartClassification {
     metrics.colorfulness > 0.42 && metrics.neutralRatio < 0.28 ? 0.5 : 0;
 
   const score =
-    candleSignal * 0.42 +
+    effectiveCandleSignal * 0.42 +
     structureSignal * 0.28 +
     gridSignal * 0.14 +
     (aspectOk ? 0.12 : 0) +
@@ -161,8 +181,9 @@ export function classifyChart(metrics: ImageMetrics): ChartClassification {
     photoPenalty;
 
   const confidence = clamp(score * 100);
-  // Require genuine candle presence (either colour) plus a chart-like frame.
-  const isChart = confidence >= 52 && candle > 0.004 && candleSignal > 0.12;
+  // Require genuine candle presence — either coloured (red/green) or
+  // monochrome (black/white) — plus a chart-like frame.
+  const isChart = confidence >= 52 && (candle > 0.004 || hasMonoCandles) && effectiveCandleSignal > 0.12;
 
   if (!isChart) {
     reasons.length = 0;

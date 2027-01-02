@@ -11,6 +11,15 @@ import {
  * Uses the Generative Language REST API directly (no SDK dependency). The image
  * is sent inline (base64); JSON output is requested via responseMimeType. The
  * API key is read from the server environment only.
+ *
+ * thinkingConfig.thinkingBudget is explicitly disabled: Gemini 2.5 Flash has
+ * "thinking" enabled by default and, for a non-trivial task like this one,
+ * commonly spends 90-98% of maxOutputTokens on invisible reasoning before it
+ * ever emits the JSON answer — at the previous 4000-token ceiling with no
+ * thinking budget set, that could leave as few as ~80-400 tokens for the
+ * actual (large) VisionChartRead payload, truncating it before the JSON
+ * object even closes. Mirrors the fix already applied to the Synthetic
+ * pipeline's Gemini adapter (src/lib/synthetic/chart/providers/gemini.ts).
  */
 
 export function isGeminiConfigured(): boolean {
@@ -50,7 +59,10 @@ export async function readChartWithGemini(
         ],
         generationConfig: {
           temperature: 0.2,
-          maxOutputTokens: 4000,
+          // Disable thinking so the full output budget goes to the structured
+          // JSON answer, never truncating it mid-object — see header above.
+          thinkingConfig: { thinkingBudget: 0 },
+          maxOutputTokens: 8192,
           responseMimeType: "application/json",
         },
       }),
@@ -62,12 +74,15 @@ export async function readChartWithGemini(
     }
 
     const json = (await res.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
+      candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
     };
-    const text = json.candidates?.[0]?.content?.parts
-      ?.map((p) => p.text ?? "")
-      .join("");
-    if (!text) throw new Error("Gemini vision returned no content");
+    const candidate = json.candidates?.[0];
+    const text = candidate?.content?.parts?.map((p) => p.text ?? "").join("");
+    if (!text) {
+      throw new Error(
+        `Gemini vision returned no content (finishReason=${candidate?.finishReason ?? "unknown"})`
+      );
+    }
 
     return parseVisionText(text);
   } finally {

@@ -52,6 +52,8 @@ function fakeMetrics(overrides: Partial<ImageMetrics> = {}): ImageMetrics {
     neutralRatio: 0.8,
     greenRatio: 0.02,
     redRatio: 0.02,
+    darkRatio: 0,
+    lightRatio: 0,
     gridScore: 0.9,
     darkBackground: false,
     ...overrides,

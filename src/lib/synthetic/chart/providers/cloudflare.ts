@@ -19,6 +19,11 @@ import type { SyntheticVisionRead } from "../types";
  * prompt/schema instead. Reuses the SAME env vars as the Forex adapter
  * (CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, CLOUDFLARE_AI_MODEL) — one
  * configured Cloudflare account/model serves both markets.
+ *
+ * max_tokens matches the Forex Cloudflare adapter's reasoning: no documented
+ * upper limit (only the 128k context window), raised for truncation safety
+ * margin. Cloudflare's JSON Mode is not used (not supported for this/any
+ * vision model — see the Forex adapter's header for how this was verified).
  */
 
 export function isCloudflareConfigured(): boolean {
@@ -52,7 +57,7 @@ export async function readSyntheticChartWithCloudflare(
           { role: "user", content: SYNTHETIC_VISION_USER_PROMPT },
         ],
         image: `data:${mediaType};base64,${base64}`,
-        max_tokens: 4000,
+        max_tokens: 8192,
         temperature: 0.2,
       }),
     });

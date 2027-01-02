@@ -1,8 +1,10 @@
 "use client";
 
+import * as React from "react";
 import { motion } from "framer-motion";
 import { SearchX, Check, RotateCcw, ImageIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { QualityBadge } from "./metadata-visuals";
 import type { ChartMetadata } from "@/lib/rex/types";
 
@@ -18,12 +20,23 @@ export function MetadataFailure({
   onRetry,
   title = "We couldn't confidently identify the trading instrument",
   message = "Rex never guesses. Because the currency pair isn't clearly readable in this screenshot, it won't start the analysis. A clearer upload will fix this:",
+  /**
+   * Only present for the strict pair-not-detected stop (never for a generic
+   * unsupported/low-quality upload) — lets the user confirm the pair
+   * themselves on the SAME image rather than re-uploading from scratch.
+   * Rex never substitutes this silently: it only activates on an explicit
+   * user submission, re-validated server-side through the identical
+   * normalizeInstrument() gate used for the model's own extraction.
+   */
+  onConfirmInstrument,
 }: {
   metadata?: ChartMetadata;
   onRetry: () => void;
   title?: string;
   message?: string;
+  onConfirmInstrument?: (instrument: string) => void;
 }) {
+  const [manual, setManual] = React.useState("");
   return (
     <motion.div
       initial={{ opacity: 0, y: 16 }}
@@ -67,6 +80,34 @@ export function MetadataFailure({
           Image quality read as
           <QualityBadge label={metadata.imageQuality.label} />
         </div>
+      )}
+
+      {onConfirmInstrument && (
+        <form
+          className="mx-auto mt-6 flex max-w-sm flex-col gap-2 sm:flex-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const value = manual.trim();
+            if (value) onConfirmInstrument(value);
+          }}
+        >
+          <Input
+            value={manual}
+            onChange={(e) => setManual(e.target.value)}
+            placeholder="e.g. EURUSD or XAUUSD"
+            aria-label="Confirm the currency pair"
+            className="text-center sm:text-left"
+          />
+          <Button type="submit" disabled={!manual.trim()}>
+            Analyze as this pair
+          </Button>
+        </form>
+      )}
+      {onConfirmInstrument && (
+        <p className="mx-auto mt-2 max-w-sm text-xs text-muted-foreground">
+          Know the pair yourself? Type it above — Rex will re-read this same chart using
+          your confirmed instrument (Forex pairs and Gold only). Rex still never guesses on its own.
+        </p>
       )}
 
       <Button size="lg" className="mt-7" onClick={onRetry}>

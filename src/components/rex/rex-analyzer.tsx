@@ -136,7 +136,7 @@ export function RexAnalyzer({ usage }: RexAnalyzerProps) {
     img.src = url;
   }
 
-  function startAnalysis() {
+  function startAnalysis(manualInstrument?: string) {
     if (!meta || !fileRef.current) return;
     const file = fileRef.current;
     // The Chart Reader runs first: kick off the pipeline while the reading
@@ -147,8 +147,10 @@ export function RexAnalyzer({ usage }: RexAnalyzerProps) {
         base64,
         fileName: meta.fileName,
         sizeBytes: meta.sizeBytes,
+        ...(manualInstrument ? { manualInstrument } : {}),
       });
     })();
+    setPairNotDetected(null);
     setStage("reading");
   }
 
@@ -372,7 +374,7 @@ export function RexAnalyzer({ usage }: RexAnalyzerProps) {
             </div>
 
             <div className="mt-6 flex flex-col gap-2 sm:flex-row">
-              <Button size="lg" onClick={startAnalysis}>
+              <Button size="lg" onClick={() => startAnalysis()}>
                 <Sparkles className="h-4 w-4" />
                 Analyze with Rex
               </Button>
@@ -446,6 +448,7 @@ export function RexAnalyzer({ usage }: RexAnalyzerProps) {
               onRetry={reset}
               title={pairNotDetected.title}
               message={pairNotDetected.message}
+              onConfirmInstrument={(instrument) => startAnalysis(instrument)}
             />
           </motion.div>
         )}
@@ -495,7 +498,7 @@ export function RexAnalyzer({ usage }: RexAnalyzerProps) {
               moment.
             </p>
             <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
-              <Button size="lg" onClick={startAnalysis}>
+              <Button size="lg" onClick={() => startAnalysis()}>
                 <Sparkles className="h-4 w-4" />
                 Try again
               </Button>

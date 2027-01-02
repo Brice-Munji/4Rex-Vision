@@ -16,6 +16,15 @@ import {
  * top-level `image` field — Cloudflare's vision models do NOT use the
  * OpenAI-style `image_url` content block. Credentials are read from the
  * server environment only and are never logged.
+ *
+ * max_tokens is set well above this model's 256-token default: Cloudflare
+ * documents no upper limit (only the 128k-token context window), and the
+ * full VisionChartRead payload is large. NOTE: Cloudflare's JSON Mode
+ * (`response_format`) is NOT used here — verified against Cloudflare's own
+ * supported-models list, which does not include this (or any vision) model,
+ * so the shared VISION_SYSTEM_PROMPT's own "respond with ONLY a single JSON
+ * object" instruction plus this file's tolerant `extractJson()` brace-
+ * finding is the only enforcement available for this provider.
  */
 
 export function isCloudflareConfigured(): boolean {
@@ -49,7 +58,7 @@ export async function readChartWithCloudflare(
           { role: "user", content: VISION_USER_PROMPT },
         ],
         image: `data:${mediaType};base64,${base64}`,
-        max_tokens: 4000,
+        max_tokens: 8192,
         temperature: 0.2,
       }),
     });

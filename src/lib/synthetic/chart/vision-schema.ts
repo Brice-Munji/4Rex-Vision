@@ -235,8 +235,9 @@ HARD RULES (do not violate):
 4. Never claim to recognize a specific synthetic instrument from vague "this looks like a volatility chart" reasoning — base instrumentRaw only on actually-visible on-chart text/branding.
 5. Never present an interpolated/estimated price with the same confidence as a directly-read one — flag it via priceAxisLegible=false and/or numericConfidenceNote.
 6. If the image is not a readable trading chart, set isTradingChart=false and do not force a reading.
+7. Never let the JSON end mid-object. If you are at risk of running out of output length, keep every field above short and complete rather than detailed and truncated — a short correct answer beats a long unparseable one.
 
-Respond with ONLY a single JSON object. No markdown, no prose, no code fences.`;
+Respond with ONLY a single, complete, valid JSON object — the last character you output MUST be the closing \`}\`. No markdown, no prose, no code fences, no text before or after the JSON.`;
 
 export const SYNTHETIC_VISION_USER_PROMPT =
   "Read this synthetic-index chart and return the JSON object. Never invent anything you cannot clearly see; use null for anything unreadable.";

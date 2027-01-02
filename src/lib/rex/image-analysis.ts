@@ -26,6 +26,14 @@ export interface ImageMetrics {
   neutralRatio: number; // fraction of near-grey pixels (chart bg + gridlines)
   greenRatio: number; // fraction of bullish-candle-green pixels
   redRatio: number; // fraction of bearish-candle-red pixels
+  /** Fraction of achromatic, genuinely near-BLACK pixels — the foreground
+   *  signal for monochrome (e.g. MetaTrader default black/white) candlestick
+   *  bodies on a light background. See darkBackground/lightRatio below. */
+  darkRatio: number;
+  /** Fraction of achromatic, genuinely near-WHITE pixels — the mirror of
+   *  darkRatio, used as the foreground signal for hollow/white candle
+   *  bodies on a DARK background. */
+  lightRatio: number;
   gridScore: number; // 0-1 presence of horizontal/vertical gridlines
   darkBackground: boolean;
 }
@@ -86,6 +94,8 @@ export async function analyzeImage(
   let green = 0;
   let red = 0;
   let neutral = 0;
+  let dark = 0;
+  let light = 0;
   let sat = 0;
   const total = w * h;
 
@@ -103,6 +113,11 @@ export async function analyzeImage(
     sat += max === 0 ? 0 : chroma / max;
 
     if (chroma < 26) neutral++;
+    // Achromatic extremes within the neutral band — the monochrome-candle
+    // signal (see darkRatio/lightRatio above), distinct from mid-tone grey
+    // gridlines/background.
+    if (chroma < 26 && l < 50) dark++;
+    if (chroma < 26 && l > 205) light++;
     // Candlestick colours: dominant green (bullish) or red (bearish).
     if (g === max && g - r > 22 && g - b > 8 && g > 70) green++;
     if (r === max && r - g > 28 && r - b > 12 && r > 70) red++;
@@ -143,6 +158,8 @@ export async function analyzeImage(
     neutralRatio: neutral / total,
     greenRatio: green / total,
     redRatio: red / total,
+    darkRatio: dark / total,
+    lightRatio: light / total,
     gridScore,
     darkBackground: meanLum / 255 < 0.4,
   };
